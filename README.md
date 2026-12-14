@@ -16,6 +16,11 @@ patient care complexity, and patient row locations.
 Previous assignment history is loaded by the application but is not currently
 used by the scheduling constraints.
 
+In plain terms:
+- This is a hospital staffing / bed-to-nurse assignment prototype.
+- It aims to balance workload and keep assignments physically close together by room/row, while respecting complexity
+  and capacity.
+  
 ## Project Structure
 ```plaintext
 .
@@ -39,6 +44,7 @@ install the dependencies:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+export PYTHONPATH=$(pwd):$PYTHONPATH
 ```
 
 On Windows, activate the environment with `.venv\Scripts\activate`.
@@ -48,7 +54,8 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 Start the Flask development server from the project root:
 
 ```bash
-python -m interface.web
+export PYTHONPATH=$(pwd):$PYTHONPATH
+python interface/web.py
 ```
 
 Then open <http://127.0.0.1:5000/> in a browser. The server uses the `PORT`
