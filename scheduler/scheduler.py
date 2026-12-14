@@ -1,6 +1,29 @@
+"""Build nurse-to-patient schedules with the OR-Tools CP-SAT solver."""
+
 from ortools.sat.python import cp_model
 
+
 def assign_nurses_to_patients(nurses, patients, history, max_row_diff):
+    """Assign each patient to a nurse while respecting capacity and row limits.
+
+    Each nurse is assigned between three and six patients, within their
+    complexity capacity. Assigned patients must be within
+    ``max_row_diff // 2`` rows of the nurse's selected center row. ``history``
+    is accepted for compatibility but is not currently used.
+
+    Args:
+        nurses: Nurse records containing ``id``, ``name``, and ``max_capacity``.
+        patients: Patient records containing ``id``, ``row``, and ``complexity``.
+        history: Previous assignment data; currently unused.
+        max_row_diff: Maximum row-difference setting used to calculate the
+            permitted distance from each nurse's center row.
+
+    Returns:
+        list[dict]: Nurse names and their assigned patient IDs.
+
+    Raises:
+        Exception: If the solver does not find an optimal solution.
+    """
     model = cp_model.CpModel()
     assignments = {}
     for nurse in nurses:

@@ -1,9 +1,22 @@
+"""Load scheduling inputs and provide a script entry point for assignments."""
+
 import json
+
 from scheduler import scheduler
 from scheduler.paths import HISTORY_FILE, NURSES_FILE, PATIENTS_FILE
 
 
 def load_data():
+    """Load nurses, patients, and assignment history from the data directory.
+
+    Returns:
+        tuple: Nurse records, patient records, and assignment history, in that
+        order.
+
+    Raises:
+        OSError: If an input file cannot be opened.
+        json.JSONDecodeError: If an input file does not contain valid JSON.
+    """
     with NURSES_FILE.open(encoding="utf-8") as f:
         nurses_data = json.load(f)
     with PATIENTS_FILE.open(encoding="utf-8") as f:

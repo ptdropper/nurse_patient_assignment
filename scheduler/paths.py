@@ -1,4 +1,8 @@
-"""Centralized, working-directory-independent application paths."""
+"""Centralized, working-directory-independent application paths.
+
+Relative data paths are rooted at the project directory. Set
+``NURSE_PATIENT_DATA_DIR`` to store mutable data outside the checkout.
+"""
 
 import os
 from pathlib import Path
@@ -7,7 +11,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def resolve_project_path(path: str | Path) -> Path:
-    """Resolve a path relative to the project root unless it is already absolute."""
+    """Expand and resolve a path relative to the project root when needed.
+
+    Args:
+        path: An absolute path or a path relative to the project root.
+
+    Returns:
+        Path: The resolved absolute path.
+    """
     resolved = Path(path).expanduser()
     if not resolved.is_absolute():
         resolved = PROJECT_ROOT / resolved
