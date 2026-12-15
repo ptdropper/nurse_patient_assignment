@@ -1,3 +1,5 @@
+"""Flask interface for configuring nurses and viewing patient assignments."""
+
 from flask import Flask, render_template, request, redirect, url_for, send_from_directory
 import json
 import os
@@ -14,6 +16,15 @@ app = Flask(
 
 
 def load_nurses():
+    """Load nurse records or return a default record when none are available.
+
+    Returns:
+        list[dict]: Nurse records, or one default nurse record.
+
+    Raises:
+        OSError: If the nurse file exists but cannot be opened.
+        json.JSONDecodeError: If the nurse file does not contain valid JSON.
+    """
     if NURSES_FILE.exists():
         with NURSES_FILE.open("r", encoding="utf-8") as f:
             nurses = json.load(f)
@@ -23,11 +34,32 @@ def load_nurses():
 
 
 def save_nurses(nurses):
+    """Write nurse records to the configured nurses JSON file.
+
+    Args:
+        nurses: JSON-serializable nurse records.
+
+    Raises:
+        OSError: If the nurse file cannot be written.
+        TypeError: If ``nurses`` is not JSON-serializable.
+    """
     with NURSES_FILE.open("w", encoding="utf-8") as f:
         json.dump(nurses, f, indent=2)
 
 
 def normalize_nurses(nurses, count):
+    """Return nurse records for IDs from one through ``count``.
+
+    Existing names and capacities are preserved when possible; missing records
+    receive default names and zero capacity.
+
+    Args:
+        nurses: Existing nurse records.
+        count: Number of nurse records to return.
+
+    Returns:
+        list[dict]: Normalized nurse records in ID order.
+    """
     existing = {int(n.get("id", idx + 1)): n for idx, n in enumerate(nurses)}
     normalized = []
     for i in range(1, count + 1):
@@ -42,6 +74,7 @@ def normalize_nurses(nurses, count):
 
 @app.route("/nurse_capacity", methods=["POST"])
 def nurse_capacity():
+    """Update configured nurse names and capacities, then redirect to the index."""
     try:
         nurse_count = int(request.form.get("nurse_count", 6))
     except (TypeError, ValueError):
@@ -63,6 +96,14 @@ def nurse_capacity():
 
 @app.route("/static/<path:path>")
 def serve_static(path):
+    """Serve a file from the static directory.
+
+    Args:
+        path: Path relative to the static directory.
+
+    Returns:
+        A Flask response containing the requested static file.
+    """
     try:
         return send_from_directory(STATIC_DIR, path)
     except FileNotFoundError:
@@ -71,6 +112,7 @@ def serve_static(path):
 
 @app.route("/favicon.ico")
 def serve_favicon():
+    """Serve the favicon, or return an empty response if it is unavailable."""
     try:
         return send_from_directory(STATIC_DIR, "favicon.ico")
     except FileNotFoundError:
@@ -79,6 +121,15 @@ def serve_favicon():
 
 @app.route("/", methods=["GET", "POST"])
 def index():
+    """Display the assignment page and process submitted scheduling changes.
+
+    GET requests display the current patient data. POST requests update patient
+    complexity and room-distance values, persist the patient data, and attempt
+    to generate a schedule.
+
+    Returns:
+        A Flask response containing the rendered assignment page.
+    """
     version = get_static_version()
 
     nurses, patients, history = load_data()

@@ -1,52 +1,83 @@
-# Nurse Patient Assignment 
+# Nurse Patient Assignment
 
 ## Overview
-A Python-based solution to suggest nurse-patient assignments for the next shift based on:
-- Nurse availability and capacity.
-- Patient bed assignments.
-- Patient complexity of care.
-- Previous assignment consistency.
-- Room availability.
-- Distance between nurses and patient rooms.
+A Python application that assigns patients to nurses using nurse capacity,
+patient care complexity, and patient row locations.
 
 ## Features
-- Assigns nurses to patients and rooms while respecting complexity and capacity constraints.
-- Prioritizes continuity of care. 
-- Generates optimal schedules using Google OR-Tools.
+- Assigns each patient to exactly one nurse.
+- Limits each nurse to between three and six patients and respects the nurse's
+  maximum complexity capacity.
+- Keeps each nurse's assigned patients within half the selected row-difference
+  setting of a center row.
+- Uses the OR-Tools CP-SAT solver to find an assignment satisfying the
+  constraints.
+
+Previous assignment history is loaded by the application but is not currently
+used by the scheduling constraints.
 
 In plain terms:
-
 - This is a hospital staffing / bed-to-nurse assignment prototype.
 - It aims to balance workload and keep assignments physically close together by room/row, while respecting complexity
   and capacity.
-
+  
 ## Project Structure
 ```plaintext
-nurse_scheduler/
+.
 ├── data/               # Input data for nurses, patients, and history
-├── scheduler/          # Core scheduling logic
-├── interface/          # CLI and optional web interface
+├── interface/          # Flask web interface and CLI
+├── scheduler/          # Core scheduling logic and path utilities
+├── static/             # Web application assets
+├── templates/          # Flask templates
 ├── tests/              # Unit tests
-├── requirements.txt    # Python dependencies
-└── README.md           # Documentation
+├── pyproject.toml      # Project metadata and build configuration
+├── README.md           # Project documentation
+└── requirements.txt    # Python dependencies
 ```
 
-## Usage
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   export PYTHONPATH=$(pwd):$PYTHONPATH
-   ```
+## Installation
 
-2. Run the Web CLI:
-   ```bash
-   export PYTHONPATH=$(pwd):$PYTHONPATH
-   python interface/web.py
-   ```
+Requires Python 3.12 or later. Create and activate a virtual environment, then
+install the dependencies:
 
-3. View the generated schedule in the console.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export PYTHONPATH=$(pwd):$PYTHONPATH
+```
+
+On Windows, activate the environment with `.venv\Scripts\activate`.
+
+## Run the web application
+
+Start the Flask development server from the project root:
+
+```bash
+export PYTHONPATH=$(pwd):$PYTHONPATH
+python interface/web.py
+```
+
+Then open <http://127.0.0.1:5000/> in a browser. The server uses the `PORT`
+environment variable when it is set.
+
+## Data files
+
+The application reads `nurses.json`, `patients.json`, and `history.json` from
+the `data/` directory. To use a different data directory, set
+`NURSE_PATIENT_DATA_DIR` to an absolute path or a path relative to the project
+root before starting the application.
+
+## Tests
+
+Run the test suite from the project root with:
+
+```bash
+python -m pytest
+```
 
 ## Dependencies
-- Python 3.12
-- OR-Tools
+
+The project requires Python 3.12 or later and uses Google OR-Tools for
+constraint solving and Flask for the web interface.
 
