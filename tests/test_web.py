@@ -63,6 +63,10 @@ def test_continuity_upload_previews_valid_assignments(
 
     assert response.status_code == 200
     assert b'Review continuity assignments' in response.data
+    assert (
+        b'Select a continuity file to upload to constrain the next generated assignments'
+        in response.data
+    )
     assert b'Jeff' in response.data
     assert b'Damon' in response.data
     assert b'locked_assignment_10' in response.data

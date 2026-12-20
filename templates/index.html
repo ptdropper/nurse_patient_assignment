@@ -118,7 +118,9 @@
                     with the same nurse, remove discharged patients, and upload it
                     before generating the next assessment.
                 </p>
-                <label for="continuity_file">Continuity CSV (optional):</label>
+                <label for="continuity_file">
+                    Select a continuity file to upload to constrain the next generated assignments (optional):
+                </label>
                 <input type="file" id="continuity_file" name="continuity_file" accept=".csv,text/csv">
                 <p class="help">
                     Required columns: <code>patient_id</code> and <code>nurse_id</code>.
