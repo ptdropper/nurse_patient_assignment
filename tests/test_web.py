@@ -65,6 +65,10 @@ def test_continuity_upload_previews_valid_assignments(
     assert b'Jeff' in response.data
     assert b'Damon' in response.data
     assert b'locked_assignment_10' in response.data
+    assert (
+        b'Reset continuity constraints and generate fresh assignments'
+        in response.data
+    )
     mock_save_schedule.assert_called_once()
 
 
