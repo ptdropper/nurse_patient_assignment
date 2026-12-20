@@ -46,7 +46,7 @@
           <button type="submit" name="set_nurse_capacity">Save Nurses</button>
         </form>
 
-        <form method="POST" action="{{ url_for('index') }}">
+        <form method="POST" enctype="multipart/form-data">
             <div style="margin-bottom: 1em;">
                 <label for="max_row_diff"><strong>Maximum Allowed Row Difference for Assigned Patients:</strong></label>
                 <input type="number" id="max_row_diff" name="max_row_diff" min="0" max="10" value="{{ max_row_diff }}">
@@ -54,11 +54,7 @@
                     (Example: 1 means a nurse can only be assigned patients in adjacent rows, 2 means patients can be in the same row or one row apart, etc.)
                 </span>
             </div>
-            <button type="submit">Update Constraint</button>
-        </form>
-
-        <form method="POST">
-           <h2>Update Patient Complexity</h2>
+            <h2>Update Patient Complexity</h2>
 <div style="display: flex; gap: 2em;">
     <table>
         <thead>
@@ -115,8 +111,68 @@
         </tbody>
     </table>
 </div>
-<button type="submit">Generate Assignments</button>
+            <section aria-labelledby="continuity-heading">
+                <h2 id="continuity-heading">Optional continuity of care</h2>
+                <p>
+                    Download a generated CSV, keep rows for patients who should stay
+                    with the same nurse, remove discharged patients, and upload it
+                    before generating the next assessment.
+                </p>
+                <label for="continuity_file">
+                    Select a continuity file to upload to constrain the next generated assignments (optional):
+                </label>
+                <input type="file" id="continuity_file" name="continuity_file" accept=".csv,text/csv">
+                <p class="help">
+                    Required columns: <code>patient_id</code> and <code>nurse_id</code>.
+                    IDs are used for matching; names in exported files are for readability.
+                </p>
+            </section>
+            <button type="submit" name="action" value="generate">Generate Assignments</button>
+            <button type="submit" name="action" value="preview_continuity">Preview Continuity CSV</button>
         </form>
+
+        {% if continuity_preview is not none %}
+        <section class="continuity-preview" aria-labelledby="preview-heading">
+            <h2 id="preview-heading">Review continuity assignments</h2>
+            {% if continuity_preview %}
+            <table>
+                <thead>
+                    <tr><th>Patient ID</th><th>Patient</th><th>Nurse ID</th><th>Nurse</th></tr>
+                </thead>
+                <tbody>
+                    {% for assignment in continuity_preview %}
+                    <tr>
+                        <td>{{ assignment.patient_id }}</td>
+                        <td>{{ assignment.patient_name }}</td>
+                        <td>{{ assignment.nurse_id }}</td>
+                        <td>{{ assignment.nurse_name }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>No active patient assignments were found in this CSV.</p>
+            {% endif %}
+            {% if warnings %}
+            <ul class="warning">
+                {% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            <form method="POST" action="{{ url_for('index') }}">
+                <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
+                {% for assignment in continuity_preview %}
+                <input type="hidden" name="locked_assignment_{{ assignment.patient_id }}" value="{{ assignment.nurse_id }}">
+                {% endfor %}
+                <button type="submit" name="action" value="generate">Generate with these locks</button>
+            </form>
+            <form method="POST" action="{{ url_for('index') }}">
+                <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
+                <button type="submit" name="action" value="reset_continuity">
+                    Reset continuity constraints and generate fresh assignments
+                </button>
+            </form>
+        </section>
+        {% endif %}
 
         {% if schedule %}
         <h2>Generated Assignments</h2>
@@ -136,10 +192,42 @@
                 {% endfor %}
             </tbody>
         </table>
+        <form method="POST" action="{{ url_for('download_assignments_csv') }}">
+            <input type="hidden" name="schedule_json" value="{{ schedule|tojson|forceescape }}">
+            <button type="submit">Download assignments as CSV</button>
+        </form>
+        {% endif %}
+
+        {% if has_continuity_locks %}
+        <form method="POST" action="{{ url_for('index') }}">
+            <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
+            <button type="submit" name="action" value="reset_continuity">
+                Reset continuity constraints and generate fresh assignments
+            </button>
+        </form>
         {% endif %}
 
         {% if error %}
         <div class="error">{{ error }}</div>
+        {% endif %}
+        {% if diagnostics %}
+        <section class="warning" aria-labelledby="diagnostics-heading">
+            <h2 id="diagnostics-heading">Possible causes and things to check</h2>
+            <p>
+                These checks are troubleshooting clues. More than one constraint
+                can combine to prevent a schedule.
+            </p>
+            <ul>
+                {% for finding in diagnostics %}
+                <li>{{ finding }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+        {% if warnings and continuity_preview is none %}
+        <ul class="warning">
+            {% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}
+        </ul>
         {% endif %}
     </div>
 </body>

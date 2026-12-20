@@ -1,11 +1,25 @@
 """Flask interface for configuring nurses and viewing patient assignments."""
 
-from flask import Flask, render_template, request, redirect, url_for, send_from_directory
+import io
 import json
 import os
+import re
+
+from flask import (
+    Flask, redirect, render_template, request, send_file, send_from_directory,
+    url_for,
+)
 from scheduler.paths import NURSES_FILE, PATIENTS_FILE, STATIC_DIR, TEMPLATE_DIR
 from scheduler.solver import load_data
-from scheduler.scheduler import assign_nurses_to_patients
+from scheduler.scheduler import (
+    ScheduleInfeasibleError,
+    ScheduleSolverError,
+    assign_nurses_to_patients,
+    diagnose_schedule_constraints,
+)
+from scheduler.continuity import (
+    ContinuityCsvError, assignments_to_csv, parse_continuity_csv,
+)
 from scheduler.utils import save_schedule, get_static_version
 
 app = Flask(
@@ -134,6 +148,12 @@ def index():
 
     nurses, patients, history = load_data()
     nurse_count = len(nurses) if nurses else 6
+    schedule = []
+    error = None
+    warnings = []
+    continuity_preview = None
+    has_continuity_locks = False
+    diagnostics = []
 
     if request.method == "POST":
         try:
@@ -147,28 +167,123 @@ def index():
         for patient in patients:
             complexity = request.form.get(f"complexity_{patient['id']}")
             if complexity:
-                patient["complexity"] = int(complexity)
+                try:
+                    patient["complexity"] = int(complexity)
+                except ValueError:
+                    error = (
+                        f"Complexity for patient {patient['id']} "
+                        "must be a whole number."
+                    )
             room_distance_max = request.form.get(f"room_distance_max_{patient['id']}")
             if room_distance_max is not None:
                 patient["room_distance_max"] = int(room_distance_max)
         save_schedule(patients, filename=PATIENTS_FILE)
 
-        try:
-            schedule = assign_nurses_to_patients(
-                nurses, patients, history, max_row_diff=max_row_difference
+        uploaded_file = request.files.get("continuity_file")
+        action = request.form.get("action", "generate")
+        has_uploaded_file = bool(uploaded_file and uploaded_file.filename)
+
+        if action == "reset_continuity":
+            warnings.append(
+                "Continuity locks were cleared. A fresh schedule was generated without CSV constraints."
             )
-            return render_template(
-                "index.html", patients=patients, schedule=schedule, success=True,
-                max_row_diff=max_row_difference, version=version, nurses=nurses,
-                nurse_count=nurse_count,
-            )
-        except Exception as e:
-            print(f"Error during scheduling: {e}")
+        if error is None and action != "reset_continuity" and (
+            action == "preview_continuity" or has_uploaded_file
+        ):
+            if not has_uploaded_file:
+                error = "Choose a continuity CSV file to preview."
+            else:
+                try:
+                    csv_text = uploaded_file.read().decode("utf-8-sig")
+                    locked_assignments, warnings = parse_continuity_csv(
+                        csv_text, nurses, patients
+                    )
+                    patients_by_id = {
+                        int(patient["id"]): patient for patient in patients
+                    }
+                    nurses_by_id = {
+                        int(nurse["id"]): nurse for nurse in nurses
+                    }
+                    continuity_preview = [
+                        {
+                            "patient_id": patient_id,
+                            "patient_name": patients_by_id[patient_id].get(
+                                "name", str(patient_id)
+                            ),
+                            "nurse_id": nurse_id,
+                            "nurse_name": nurses_by_id[nurse_id].get(
+                                "name", str(nurse_id)
+                            ),
+                        }
+                        for patient_id, nurse_id in locked_assignments.items()
+                    ]
+                except UnicodeDecodeError:
+                    error = "The uploaded file must be a UTF-8 encoded CSV."
+                except ContinuityCsvError as exc:
+                    error = str(exc)
+        elif error is None:
+            try:
+                locked_assignments = {}
+                for key, value in request.form.items():
+                    match = re.fullmatch(r"locked_assignment_(\d+)", key)
+                    if match:
+                        locked_assignments[int(match.group(1))] = int(value)
+                has_continuity_locks = bool(locked_assignments)
+                schedule = assign_nurses_to_patients(
+                    nurses,
+                    patients,
+                    history,
+                    max_row_diff=max_row_difference,
+                    locked_assignments=locked_assignments,
+                )
+            except ScheduleInfeasibleError:
+                error = "No feasible schedule was found for the current inputs."
+                diagnostics = diagnose_schedule_constraints(
+                    nurses,
+                    patients,
+                    max_row_difference,
+                    locked_assignments,
+                )
+            except (ValueError, KeyError) as exc:
+                error = str(exc)
+            except ScheduleSolverError as exc:
+                error = str(exc)
+            except RuntimeError as exc:
+                error = (
+                    f"{exc} Check nurse capacities, the row constraint, "
+                    "and continuity locks."
+                )
 
     return render_template(
-        "index.html", patients=patients, schedule=[],
+        "index.html", patients=patients, schedule=schedule,
         max_row_diff=max_row_difference, version=version, nurses=nurses,
-        nurse_count=nurse_count,
+        nurse_count=nurse_count, error=error, warnings=warnings,
+        continuity_preview=continuity_preview,
+        has_continuity_locks=has_continuity_locks,
+        diagnostics=diagnostics,
+    )
+
+
+@app.route("/assignments.csv", methods=["POST"])
+def download_assignments_csv():
+    """Download a generated schedule as a continuity-ready CSV."""
+    nurses, patients, _ = load_data()
+    try:
+        schedule = json.loads(request.form["schedule_json"])
+        if not isinstance(schedule, list):
+            raise ValueError("Schedule data must be a list.")
+        csv_text = assignments_to_csv(schedule, nurses, patients)
+    except (KeyError, TypeError, ValueError):
+        app.logger.warning(
+            "Invalid schedule CSV download request.",
+            exc_info=True,
+        )
+        return "Invalid schedule data provided.", 400
+    return send_file(
+        io.BytesIO(csv_text.encode("utf-8")),
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name="nurse_patient_assignments.csv",
     )
 
 
