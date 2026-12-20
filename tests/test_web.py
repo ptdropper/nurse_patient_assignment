@@ -1,4 +1,6 @@
+import json
 import unittest
+from io import BytesIO
 import pytest
 from unittest.mock import patch
 from interface.web import app
@@ -36,6 +38,86 @@ def test_index_post(mock_save_schedule, mock_assign_nurses, mock_load_data, clie
 def test_index_post_invalid_data(client):
     response = client.post('/', data={'max_row_diff': '0'})
     assert response.status_code == 200
+
+
+@patch('interface.web.save_schedule')
+@patch('interface.web.load_data')
+def test_continuity_upload_previews_valid_assignments(
+    mock_load_data, mock_save_schedule, client
+):
+    mock_load_data.return_value = (
+        [{'id': 1, 'name': 'Damon', 'max_capacity': 6}],
+        [{'id': 10, 'name': 'Jeff', 'row': 1, 'complexity': 1}],
+        [],
+    )
+
+    response = client.post('/', data={
+        'max_row_diff': '2',
+        'action': 'preview_continuity',
+        'continuity_file': (
+            BytesIO(b'patient_id,nurse_id\n10,1\n'),
+            'continuity.csv',
+        ),
+    }, content_type='multipart/form-data')
+
+    assert response.status_code == 200
+    assert b'Review continuity assignments' in response.data
+    assert b'Jeff' in response.data
+    assert b'Damon' in response.data
+    assert b'locked_assignment_10' in response.data
+    mock_save_schedule.assert_called_once()
+
+
+@patch('interface.web.save_schedule')
+@patch('interface.web.assign_nurses_to_patients')
+@patch('interface.web.load_data')
+def test_continuity_confirmation_passes_hard_locks_to_solver(
+    mock_load_data, mock_assign_nurses, mock_save_schedule, client
+):
+    nurses = [{'id': 1, 'name': 'Damon', 'max_capacity': 6}]
+    patients = [{'id': 10, 'name': 'Jeff', 'row': 1, 'complexity': 1}]
+    mock_load_data.return_value = (nurses, patients, [])
+    mock_assign_nurses.return_value = [
+        {'nurse': 'Damon', 'nurse_id': 1, 'patients': [10]}
+    ]
+
+    response = client.post('/', data={
+        'max_row_diff': '2',
+        'action': 'generate',
+        'locked_assignment_10': '1',
+    })
+
+    assert response.status_code == 200
+    mock_assign_nurses.assert_called_once_with(
+        nurses,
+        patients,
+        [],
+        max_row_diff=2,
+        locked_assignments={10: 1},
+    )
+
+
+@patch('interface.web.load_data')
+def test_download_assignments_csv_returns_continuity_template(
+    mock_load_data, client
+):
+    mock_load_data.return_value = (
+        [{'id': 1, 'name': 'Damon', 'max_capacity': 6}],
+        [{'id': 10, 'name': 'Jeff'}],
+        [],
+    )
+    schedule = [{'nurse_id': 1, 'nurse': 'Damon', 'patients': [10]}]
+
+    response = client.post(
+        '/assignments.csv',
+        data={'schedule_json': json.dumps(schedule)},
+    )
+
+    assert response.status_code == 200
+    assert response.mimetype == 'text/csv'
+    assert b'patient_id,patient_name,nurse_id,nurse_name' in response.data
+    assert b'10,Jeff,1,Damon' in response.data
+
 
 if __name__ == '__main__':
     unittest.main()

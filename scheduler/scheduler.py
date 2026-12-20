@@ -3,7 +3,9 @@
 from ortools.sat.python import cp_model
 
 
-def assign_nurses_to_patients(nurses, patients, history, max_row_diff):
+def assign_nurses_to_patients(
+    nurses, patients, history, max_row_diff, locked_assignments=None
+):
     """Assign each patient to a nurse while respecting capacity and row limits.
 
     Each nurse is assigned between three and six patients, within their
@@ -17,13 +19,29 @@ def assign_nurses_to_patients(nurses, patients, history, max_row_diff):
         history: Previous assignment data; currently unused.
         max_row_diff: Maximum row-difference setting used to calculate the
             permitted distance from each nurse's center row.
+        locked_assignments: Optional mapping of patient IDs to nurse IDs that
+            must be preserved in the resulting schedule.
 
     Returns:
         list[dict]: Nurse names and their assigned patient IDs.
 
     Raises:
-        Exception: If the solver does not find an optimal solution.
+        ValueError: If a locked assignment refers to an unknown ID.
+        RuntimeError: If the solver cannot find a feasible schedule.
     """
+    locked_assignments = locked_assignments or {}
+    nurse_ids = {nurse["id"] for nurse in nurses}
+    patient_ids = {patient["id"] for patient in patients}
+    for patient_id, nurse_id in locked_assignments.items():
+        if patient_id not in patient_ids:
+            raise ValueError(
+                f"Locked assignment references unknown patient ID {patient_id}."
+            )
+        if nurse_id not in nurse_ids:
+            raise ValueError(
+                f"Locked assignment references unknown nurse ID {nurse_id}."
+            )
+
     model = cp_model.CpModel()
     assignments = {}
     for nurse in nurses:
@@ -62,6 +80,9 @@ def assign_nurses_to_patients(nurses, patients, history, max_row_diff):
             sum(assignments[(nurse['id'], patient['id'])] for nurse in nurses) == 1
         )
 
+    for patient_id, nurse_id in locked_assignments.items():
+        model.Add(assignments[(nurse_id, patient_id)] == 1)
+
     # Solve the model
     solver = cp_model.CpSolver()
     status = solver.Solve(model)
@@ -74,7 +95,11 @@ def assign_nurses_to_patients(nurses, patients, history, max_row_diff):
                 for patient in patients
                 if solver.Value(assignments[(nurse['id'], patient['id'])])
             ]
-            schedule.append({"nurse": nurse['name'], "patients": assigned_patients})
+            schedule.append({
+                "nurse": nurse['name'],
+                "nurse_id": nurse['id'],
+                "patients": assigned_patients,
+            })
         return schedule
     else:
-        raise Exception("No optimal solution found.")
+        raise RuntimeError("No feasible schedule found for the current constraints.")

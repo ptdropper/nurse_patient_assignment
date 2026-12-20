@@ -55,3 +55,21 @@ button:hover {
     text-align: center;
     margin-top: 10px;
 }
+
+.warning {
+    color: #7a5200;
+    background: #fff6d8;
+    border: 1px solid #e6c45c;
+    padding: 10px 10px 10px 30px;
+}
+
+.help {
+    color: #555;
+    font-size: 0.9em;
+}
+
+.continuity-preview {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid #ddd;
+}
