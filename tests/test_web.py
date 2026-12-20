@@ -97,6 +97,36 @@ def test_continuity_confirmation_passes_hard_locks_to_solver(
     )
 
 
+@patch('interface.web.save_schedule')
+@patch('interface.web.assign_nurses_to_patients')
+@patch('interface.web.load_data')
+def test_reset_continuity_generates_without_locks(
+    mock_load_data, mock_assign_nurses, mock_save_schedule, client
+):
+    nurses = [{'id': 1, 'name': 'Damon', 'max_capacity': 6}]
+    patients = [{'id': 10, 'name': 'Jeff', 'row': 1, 'complexity': 1}]
+    mock_load_data.return_value = (nurses, patients, [])
+    mock_assign_nurses.return_value = [
+        {'nurse': 'Damon', 'nurse_id': 1, 'patients': [10]}
+    ]
+
+    response = client.post('/', data={
+        'max_row_diff': '2',
+        'action': 'reset_continuity',
+    })
+
+    assert response.status_code == 200
+    assert b'Continuity locks were cleared' in response.data
+    mock_assign_nurses.assert_called_once_with(
+        nurses,
+        patients,
+        [],
+        max_row_diff=2,
+        locked_assignments={},
+    )
+    mock_save_schedule.assert_called_once()
+
+
 @patch('interface.web.load_data')
 def test_download_assignments_csv_returns_continuity_template(
     mock_load_data, client

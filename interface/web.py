@@ -176,7 +176,11 @@ def index():
         action = request.form.get("action", "generate")
         has_uploaded_file = bool(uploaded_file and uploaded_file.filename)
 
-        if error is None and (
+        if action == "reset_continuity":
+            warnings.append(
+                "Continuity locks were cleared. A fresh schedule was generated without CSV constraints."
+            )
+        if error is None and action != "reset_continuity" and (
             action == "preview_continuity" or has_uploaded_file
         ):
             if not has_uploaded_file:

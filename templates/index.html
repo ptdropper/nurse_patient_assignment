@@ -163,6 +163,12 @@
                 {% endfor %}
                 <button type="submit" name="action" value="generate">Generate with these locks</button>
             </form>
+            <form method="POST" action="{{ url_for('index') }}">
+                <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
+                <button type="submit" name="action" value="reset_continuity">
+                    Reset continuity constraints and generate fresh assignments
+                </button>
+            </form>
         </section>
         {% endif %}
 
