@@ -273,8 +273,12 @@ def download_assignments_csv():
         if not isinstance(schedule, list):
             raise ValueError("Schedule data must be a list.")
         csv_text = assignments_to_csv(schedule, nurses, patients)
-    except (KeyError, TypeError, ValueError) as exc:
-        return str(exc), 400
+    except (KeyError, TypeError, ValueError):
+        app.logger.warning(
+            "Invalid schedule CSV download request.",
+            exc_info=True,
+        )
+        return "Invalid schedule data provided.", 400
     return send_file(
         io.BytesIO(csv_text.encode("utf-8")),
         mimetype="text/csv",
