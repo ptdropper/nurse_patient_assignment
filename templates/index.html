@@ -194,6 +194,14 @@
             <input type="hidden" name="schedule_json" value="{{ schedule|tojson|forceescape }}">
             <button type="submit">Download assignments as CSV</button>
         </form>
+        {% if has_continuity_locks %}
+        <form method="POST" action="{{ url_for('index') }}">
+            <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
+            <button type="submit" name="action" value="reset_continuity">
+                Reset continuity constraints and generate fresh assignments
+            </button>
+        </form>
+        {% endif %}
         {% endif %}
 
         {% if error %}

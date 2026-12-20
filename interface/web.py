@@ -147,6 +147,7 @@ def index():
     error = None
     warnings = []
     continuity_preview = None
+    has_continuity_locks = False
 
     if request.method == "POST":
         try:
@@ -221,6 +222,7 @@ def index():
                     match = re.fullmatch(r"locked_assignment_(\d+)", key)
                     if match:
                         locked_assignments[int(match.group(1))] = int(value)
+                has_continuity_locks = bool(locked_assignments)
                 schedule = assign_nurses_to_patients(
                     nurses,
                     patients,
@@ -241,6 +243,7 @@ def index():
         max_row_diff=max_row_difference, version=version, nurses=nurses,
         nurse_count=nurse_count, error=error, warnings=warnings,
         continuity_preview=continuity_preview,
+        has_continuity_locks=has_continuity_locks,
     )
 
 

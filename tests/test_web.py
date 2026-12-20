@@ -92,6 +92,10 @@ def test_continuity_confirmation_passes_hard_locks_to_solver(
     })
 
     assert response.status_code == 200
+    assert (
+        b'Reset continuity constraints and generate fresh assignments'
+        in response.data
+    )
     mock_assign_nurses.assert_called_once_with(
         nurses,
         patients,
