@@ -194,6 +194,8 @@
             <input type="hidden" name="schedule_json" value="{{ schedule|tojson|forceescape }}">
             <button type="submit">Download assignments as CSV</button>
         </form>
+        {% endif %}
+
         {% if has_continuity_locks %}
         <form method="POST" action="{{ url_for('index') }}">
             <input type="hidden" name="max_row_diff" value="{{ max_row_diff }}">
@@ -202,10 +204,23 @@
             </button>
         </form>
         {% endif %}
-        {% endif %}
 
         {% if error %}
         <div class="error">{{ error }}</div>
+        {% endif %}
+        {% if diagnostics %}
+        <section class="warning" aria-labelledby="diagnostics-heading">
+            <h2 id="diagnostics-heading">Possible causes and things to check</h2>
+            <p>
+                These checks are troubleshooting clues. More than one constraint
+                can combine to prevent a schedule.
+            </p>
+            <ul>
+                {% for finding in diagnostics %}
+                <li>{{ finding }}</li>
+                {% endfor %}
+            </ul>
+        </section>
         {% endif %}
         {% if warnings and continuity_preview is none %}
         <ul class="warning">

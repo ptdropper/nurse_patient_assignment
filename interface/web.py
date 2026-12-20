@@ -11,7 +11,12 @@ from flask import (
 )
 from scheduler.paths import NURSES_FILE, PATIENTS_FILE, STATIC_DIR, TEMPLATE_DIR
 from scheduler.solver import load_data
-from scheduler.scheduler import assign_nurses_to_patients
+from scheduler.scheduler import (
+    ScheduleInfeasibleError,
+    ScheduleSolverError,
+    assign_nurses_to_patients,
+    diagnose_schedule_constraints,
+)
 from scheduler.continuity import (
     ContinuityCsvError, assignments_to_csv, parse_continuity_csv,
 )
@@ -148,6 +153,7 @@ def index():
     warnings = []
     continuity_preview = None
     has_continuity_locks = False
+    diagnostics = []
 
     if request.method == "POST":
         try:
@@ -230,7 +236,17 @@ def index():
                     max_row_diff=max_row_difference,
                     locked_assignments=locked_assignments,
                 )
+            except ScheduleInfeasibleError:
+                error = "No feasible schedule was found for the current inputs."
+                diagnostics = diagnose_schedule_constraints(
+                    nurses,
+                    patients,
+                    max_row_difference,
+                    locked_assignments,
+                )
             except (ValueError, KeyError) as exc:
+                error = str(exc)
+            except ScheduleSolverError as exc:
                 error = str(exc)
             except RuntimeError as exc:
                 error = (
@@ -244,6 +260,7 @@ def index():
         nurse_count=nurse_count, error=error, warnings=warnings,
         continuity_preview=continuity_preview,
         has_continuity_locks=has_continuity_locks,
+        diagnostics=diagnostics,
     )
 
 

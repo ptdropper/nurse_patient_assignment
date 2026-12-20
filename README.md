@@ -103,7 +103,12 @@ change the ID, but changing the roster can change which nurse an ID represents.
 Every imported assignment is a hard lock for that schedule. Locks do not
 override nurse patient-count limits, capacity, patient complexity, or row
 constraints. If the combined locks and constraints cannot produce a schedule,
-the application reports an error instead of silently moving a locked patient.
+the application reports an error and runs troubleshooting checks. The results
+can identify causes such as an impossible patient-to-nurse ratio, locked patients
+over a nurse's capacity, locked patients spanning too many rows, or a schedule
+becoming possible when a specific rule group is relaxed. These are diagnostic
+clues rather than a guarantee of a single root cause; several constraints can
+combine to make a schedule infeasible.
 Rows for patient IDs absent from the current census are ignored with a warning;
 this is useful for a discharged patient, but remove their row from the CSV so
 the file clearly reflects who should continue. Invalid headers, duplicate

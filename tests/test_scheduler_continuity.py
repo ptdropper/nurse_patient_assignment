@@ -1,6 +1,9 @@
 import pytest
 
-from scheduler.scheduler import assign_nurses_to_patients
+from scheduler.scheduler import (
+    assign_nurses_to_patients,
+    diagnose_schedule_constraints,
+)
 
 
 def make_nurses(capacities=(6, 6)):
@@ -43,6 +46,44 @@ def test_infeasible_locked_assignments_raise_clear_error():
             max_row_diff=0,
             locked_assignments={1: 2, 2: 2, 3: 2},
         )
+
+
+def test_diagnostics_identify_locked_capacity_conflict():
+    findings = diagnose_schedule_constraints(
+        make_nurses((6, 2)),
+        make_patients(),
+        max_row_diff=0,
+        locked_assignments={1: 2, 2: 2, 3: 2},
+    )
+
+    assert any("locked patients have complexity 3" in item for item in findings)
+    assert any("capacities are relaxed" in item for item in findings)
+
+
+def test_diagnostics_identify_patient_count_mismatch():
+    findings = diagnose_schedule_constraints(
+        make_nurses(),
+        make_patients(count=5),
+        max_row_diff=0,
+    )
+
+    assert any("5 patients for 2 nurses" in item for item in findings)
+    assert any("3-to-6-patient limits are relaxed" in item for item in findings)
+
+
+def test_diagnostics_identify_locked_row_conflict():
+    patients = make_patients()
+    patients[0]["row"] = 1
+    patients[1]["row"] = 2
+    findings = diagnose_schedule_constraints(
+        make_nurses(),
+        patients,
+        max_row_diff=0,
+        locked_assignments={1: 1, 2: 1},
+    )
+
+    assert any("locked patients span rows 1-2" in item for item in findings)
+    assert any("row clustering is relaxed" in item for item in findings)
 
 
 @pytest.mark.parametrize(

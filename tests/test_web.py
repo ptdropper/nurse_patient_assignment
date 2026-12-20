@@ -4,6 +4,7 @@ from io import BytesIO
 import pytest
 from unittest.mock import patch
 from interface.web import app
+from scheduler.scheduler import ScheduleInfeasibleError
 
 @pytest.fixture
 def client():
@@ -132,6 +133,42 @@ def test_reset_continuity_generates_without_locks(
         max_row_diff=2,
         locked_assignments={},
     )
+    mock_save_schedule.assert_called_once()
+
+
+@patch(
+    'interface.web.diagnose_schedule_constraints',
+    return_value=['Damon has locked patients above capacity.'],
+)
+@patch('interface.web.save_schedule')
+@patch(
+    'interface.web.assign_nurses_to_patients',
+    side_effect=ScheduleInfeasibleError('No feasible schedule found.'),
+)
+@patch('interface.web.load_data')
+def test_infeasible_schedule_shows_diagnostic_findings(
+    mock_load_data, mock_assign_nurses, mock_save_schedule,
+    mock_diagnose, client
+):
+    nurses = [{'id': 1, 'name': 'Damon', 'max_capacity': 2}]
+    patients = [{'id': 10, 'name': 'Jeff', 'row': 1, 'complexity': 3}]
+    mock_load_data.return_value = (nurses, patients, [])
+
+    response = client.post('/', data={
+        'max_row_diff': '2',
+        'action': 'generate',
+        'locked_assignment_10': '1',
+    })
+
+    assert response.status_code == 200
+    assert b'Possible causes and things to check' in response.data
+    assert b'above capacity' in response.data
+    assert (
+        b'Reset continuity constraints and generate fresh assignments'
+        in response.data
+    )
+    mock_diagnose.assert_called_once_with(nurses, patients, 2, {10: 1})
+    mock_assign_nurses.assert_called_once()
     mock_save_schedule.assert_called_once()
 
 
